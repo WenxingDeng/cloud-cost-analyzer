@@ -200,8 +200,7 @@ loads daily cost, and net cost after credits, for all linked accounts into
 - Cost by tag needs the tag keys to be active as **cost allocation tags** (AWS Billing → Cost allocation tags);
   AWS reports a tag's cost only from its activation day (a backfill of up to about 12 months can be requested).
   List the keys in `[sources.aws] tag_keys`.
-- On the Cost Summary page AWS has its own app column, "AWS (not split by app)": there are no rules yet for
-  which AWS account or tag belongs to which app.
+- On the Cost Summary page AWS cost goes to "main app" and Vercel (billed through AWS) to "appstudio".
 - Per-resource cost (per EC2 instance or S3 bucket) is not available from Cost Explorer this way.
 - Without a key, `make run-aws` writes empty AWS files so the pages still build. `make aws-demo-data` (run by
   `make demo`) writes made-up AWS data.

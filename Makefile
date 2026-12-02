@@ -96,6 +96,9 @@ clear-atlas:
 clear-aws:
 	@sh scripts/clear_source.sh aws_costs run-aws
 
+clear-vercel:
+	@sh scripts/clear_source.sh vercel_costs run-vercel
+
 clear-all: clear clear-clickhouse
 
 ## Connector switching helpers
@@ -142,6 +145,14 @@ run-aws: check-secrets
 # Made-up AWS data in viz_rill/data/aws_costs (gitignored), no AWS key needed. `make demo` runs this.
 aws-demo-data:
 	uv run python scripts/aws_demo_data.py
+
+# Made-up Vercel data in viz_rill/data/vercel_costs (gitignored), no App Studio key needed. `make demo` runs this.
+vercel-demo-data:
+	uv run python scripts/vercel_demo_data.py
+run-vercel: check-secrets
+	uv run python pipelines/vercel_v0_billing_pipeline.py
+	@[ "$(SKIP_RILL_REFRESH)" = "1" ] || $(MAKE) --no-print-directory rill-refresh
+
 run-gcp: check-secrets
 	uv run python pipelines/google_bq_incremental_pipeline.py
 	echo "####################################################################"
@@ -178,6 +189,7 @@ run-etl: check-secrets
 	@$(MAKE) --no-print-directory run-gcp SKIP_RILL_REFRESH=1
 	@$(MAKE) --no-print-directory run-atlas SKIP_RILL_REFRESH=1
 	@$(MAKE) --no-print-directory run-aws SKIP_RILL_REFRESH=1
+	@$(MAKE) --no-print-directory run-vercel SKIP_RILL_REFRESH=1
 	@$(MAKE) --no-print-directory rill-refresh
 
 # Rebuild Rill's models from newly loaded files. Rill does not notice new parquet files by itself, the
@@ -255,6 +267,7 @@ demo: install-rill setup-connector-duckdb
 	@PYTHON="uv run python" sh scripts/atlas_demo_data.sh
 	@uv run python scripts/generate_atlas_forecast_page.py
 	@uv run python scripts/aws_demo_data.py
+	@uv run python scripts/vercel_demo_data.py
 	@echo "✅ Connector set to DuckDB (local parquet files)"
 	@echo ""
 	@echo "Starting Rill dashboards with demo data..."

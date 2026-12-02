@@ -96,26 +96,34 @@ class LoadTest(unittest.TestCase):
         self.assertEqual(aws.load(self.root, aws.CostExplorer(client), dt.date(2026, 11, 6)), [dt.date(2026, 11, 1)])
         self.assertEqual(len(client.calls), 3)
 
-    def test_rows_split_vercel_and_keep_estimated_flag(self):
+    def test_rows_leave_out_vercel_and_keep_estimated_flag(self):
         aws.load(self.root, aws.CostExplorer(FakeClient(estimated_from=dt.date(2026, 11, 2))), dt.date(2026, 11, 3))
         rows = self.read("by_account", dt.date(2026, 11, 1))
-        self.assertEqual({(r["service"], r["provider"]) for r in rows},
-                         {("Amazon S3", "AWS"), ("Vercel", "Vercel (via AWS)")})
+        self.assertEqual({(r["service"], r["provider"]) for r in rows}, {("Amazon S3", "AWS")})
         self.assertEqual({r["account_name"] for r in rows}, {"SocialChain"})
         self.assertEqual({(r["date"], r["estimated"]) for r in rows},
                          {(dt.date(2026, 11, 1), False), (dt.date(2026, 11, 2), True)})
-        self.assertEqual(sum(r["net_cost"] for r in rows), 2 * (1.5 + 10))
+        self.assertEqual(sum(r["net_cost"] for r in rows), 2 * 1.5)
         regions = {r["region"] for r in self.read("by_region", dt.date(2026, 11, 1))}
-        self.assertEqual(regions, {"us-east-1", "global"})
+        self.assertEqual(regions, {"us-east-1"})
         usage = self.read("by_usage_type", dt.date(2026, 11, 1))[0]
         self.assertEqual((usage["usage_quantity"], usage["usage_unit"]), (3.0, "GB-Mo"))
 
-    def test_marketplace_products_match_by_name_prefix(self):
-        explorer = aws.CostExplorer(FakeClient())
-        self.assertEqual(explorer.provider("Vercel"), "Vercel (via AWS)")
-        self.assertEqual(explorer.provider("Vercel Frontend Cloud"), "Vercel (via AWS)")
-        self.assertEqual(explorer.provider("VercelX"), "AWS")
-        self.assertEqual(explorer.provider("Amazon Simple Storage Service"), "AWS")
+    def test_excluded_services_match_by_name_prefix(self):
+        self.assertTrue(aws.is_excluded("Vercel", ["Vercel"]))
+        self.assertTrue(aws.is_excluded("Vercel Frontend Cloud", ["Vercel"]))
+        self.assertFalse(aws.is_excluded("VercelX", ["Vercel"]))
+        self.assertFalse(aws.is_excluded("Amazon Simple Storage Service", ["Vercel"]))
+
+    def test_final_month_with_vercel_rows_is_downloaded_again_without_them(self):
+        aws.load(self.root, aws.CostExplorer(FakeClient(), exclude_services=[]), dt.date(2026, 11, 3))
+        self.assertIn("Vercel", {r["service"] for r in self.read("by_account", dt.date(2026, 6, 1))})
+        client = FakeClient()
+        months = aws.load(self.root, aws.CostExplorer(client), dt.date(2026, 11, 4))
+        self.assertIn(dt.date(2026, 6, 1), months)
+        self.assertEqual({r["service"] for r in self.read("by_account", dt.date(2026, 6, 1))}, {"Amazon S3"})
+        # Clean months are not downloaded again.
+        self.assertEqual(aws.load(self.root, aws.CostExplorer(FakeClient()), dt.date(2026, 11, 5)), [dt.date(2026, 11, 1)])
 
     def test_tag_table_one_set_per_key_and_untagged_cost(self):
         client = FakeClient(tags={"app": ["kyc", ""]})

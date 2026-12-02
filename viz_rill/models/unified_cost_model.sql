@@ -11,8 +11,7 @@ WITH currency_rates AS (
 
 -- AWS Costs (already in USD)
 aws_cost_data AS (
-  -- From Cost Explorer: one row per day, provider, service and region; Marketplace products keep their
-  -- own provider (e.g. "Vercel (via AWS)").
+  -- From Cost Explorer: one row per day, service and region (Vercel left out).
   SELECT
     date,
     provider AS cloud_provider,

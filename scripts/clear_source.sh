@@ -7,8 +7,8 @@
 # Without CONFIRM=1 it only shows what would be deleted. `make clear-gcp`, `make clear-atlas` and
 # `make clear-source SOURCE=...` call this.
 #
-# GCP (`make run-gcp`), Atlas (`make run-atlas`) and AWS (`make run-aws`) reload in full by themselves once their folder is
-# gone. Other pipelines keep an incremental cursor in dlt's local state: run `make dlt-clear` as well.
+# GCP (`make run-gcp`), Atlas (`make run-atlas`), AWS (`make run-aws`) and Vercel (`make run-vercel`) reload in full by
+# themselves once their folder is gone. Other pipelines keep an incremental cursor in dlt's local state: run `make dlt-clear` as well.
 set -eu
 
 DATASET=${1:-}

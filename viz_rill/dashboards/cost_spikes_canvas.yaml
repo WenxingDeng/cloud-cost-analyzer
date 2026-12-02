@@ -1,4 +1,4 @@
-# One page to watch for cost spikes across providers: GCP, MongoDB Atlas, AWS and Vercel (bought through AWS).
+# One page to watch for cost spikes across providers: GCP, MongoDB Atlas, AWS and Vercel.
 # Models: cost_spike_daily (charts) and cost_spike_movers (tiles and top movers), both built from
 # cloud_provider_costs: a new provider needs only its own block there, plus a tile row and a top 5 chart here.
 type: canvas
@@ -25,8 +25,8 @@ rows:
 
             Positive % = spending more. GCP and AWS are net cost after credits; MongoDB Atlas is the billed cost (bought
             through the GCP Marketplace, counted once, as Atlas). Atlas lines not billed to a cluster show as
-            *(no project) / (no cluster)*. **Vercel** is bought through AWS Marketplace and billed in a few large amounts
-            a year, so each bill shows as a spike; its *Latest day loaded* is its last bill.
+            *(no project) / (no cluster)*. **Vercel** is App Studio's v0 usage; its latest day loaded is already complete
+            (App Studio serves a day only after it closes).
         width: 8
       - table:
           metrics_view: cost_spike_metrics
@@ -85,12 +85,12 @@ rows:
   - items:
       - kpi_grid:
           metrics_view: cost_spike_metrics
-          title: "Vercel (via AWS)"
+          title: "Vercel"
           measures: [latest_day_cost, latest_vs_avg_pct, wow_change_pct, mtd_change_pct]
           sparkline: none
           hide_time_range: true
           comparison: []
-          dimension_filters: "provider IN ('Vercel (via AWS)')"
+          dimension_filters: "provider IN ('Vercel')"
           hide_local_filters: true
         width: 12
     height: 130px

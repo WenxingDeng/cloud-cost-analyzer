@@ -132,7 +132,8 @@ make demo                 # Run with sample data (no credentials needed)
 
 ### `.dlt/config.toml` - Pipeline Configuration
 All data source settings:
-- AWS: `[sources.aws]` - Cost Explorer region, tag keys, Marketplace products (key in secrets.toml)
+- AWS: `[sources.aws]` - Cost Explorer region, tag keys, Marketplace products left out (key in secrets.toml)
+- Vercel: `[sources.v0_billing]` - App Studio's v0 billing endpoint URL and account (key in secrets.toml)
 - GCP: `[sources.gcp_billing]` - BigQuery dataset, table names
 - Stripe: `[sources.stripe]` - Initial start date
 - Destinations: `[destination.filesystem]`, `[destination.clickhouse]`

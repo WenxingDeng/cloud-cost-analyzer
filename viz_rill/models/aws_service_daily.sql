@@ -1,6 +1,5 @@
 -- AWS's own cost per day for the "AWS cost over time by service" chart (DuckDB mode only): the 10 services
--- with the most net cost over all loaded months, the rest as "Other". Marketplace products (e.g. Vercel) are
--- left out; the AWS page shows them in their own KPI.
+-- with the most net cost over all loaded months, the rest as "Other".
 WITH top_services AS (
   SELECT service
   FROM {{ ref "aws_by_account" }}

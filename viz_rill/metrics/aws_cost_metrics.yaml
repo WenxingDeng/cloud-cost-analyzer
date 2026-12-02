@@ -11,7 +11,6 @@ dimensions:
   - name: provider
     display_name: Provider
     column: provider
-    description: "AWS, or \"<product> (via AWS)\" for Marketplace products billed through AWS"
   - name: service
     display_name: Service
     column: service
@@ -25,19 +24,14 @@ dimensions:
 measures:
   - name: total_net_cost
     display_name: "Net cost"
-    description: "After credits and discounts, AWS and Marketplace products"
+    description: "After credits and discounts"
     expression: "SUM(net_cost)"
     format_preset: currency_usd
     valid_percent_of_total: true
   - name: aws_net_cost
     display_name: "AWS cost"
-    description: "Net cost of AWS's own services (Vercel, bought through AWS Marketplace, left out)"
+    description: "Net cost of AWS services (Vercel, bought through AWS Marketplace, is left out: it has its own loader)"
     expression: "SUM(CASE WHEN provider = 'AWS' THEN net_cost ELSE 0 END)"
-    format_preset: currency_usd
-  - name: vercel_cost
-    display_name: "Vercel"
-    description: "Vercel, bought through AWS Marketplace and billed on the AWS bill"
-    expression: "SUM(CASE WHEN provider = 'Vercel (via AWS)' THEN net_cost ELSE 0 END)"
     format_preset: currency_usd
   - name: estimated_share
     display_name: "Share still estimated"

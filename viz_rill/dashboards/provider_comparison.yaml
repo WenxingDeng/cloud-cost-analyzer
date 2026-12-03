@@ -14,15 +14,15 @@ rows:
             Total cloud cost by provider. GCP and AWS are net cost after credits (as on their own pages); MongoDB
             Atlas is the billed line item cost. Atlas is billed through the GCP Marketplace and counted once, as Atlas.
             **Vercel** is App Studio's v0 usage per day, from App Studio; Vercel bills it through AWS Marketplace in
-            a few large amounts a year, which are left out of AWS. Part of Jul-Oct 2026 is estimated by App Studio
-            (**Vercel estimated**). **Project / cluster / account** is the GCP project, the Atlas project and
+            a few large amounts a year, which are left out of AWS. Part of Jul-Oct 2026 is App Studio's estimate,
+            included in the Vercel cost. **Project / cluster / account** is the GCP project, the Atlas project and
             cluster, the AWS account or the Vercel account.
         width: 12
     height: 100px
   - items:
       - kpi_grid:
           metrics_view: cloud_provider_cost_metrics
-          measures: [total_cost, gcp_cost, atlas_cost, aws_cost, vercel_cost, vercel_estimated_cost]
+          measures: [total_cost, gcp_cost, atlas_cost, aws_cost, vercel_cost]
           comparison: [delta, percent_change]
         width: 12
     height: 160px

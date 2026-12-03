@@ -32,16 +32,13 @@ SERVICES = [
     ("Amazon Simple Storage Service", 0.03, "Example-Log-Archive", "us-east-1", "TimedStorage-ByteHrs", "GB-Mo", ""),
 ]
 ACCOUNT_IDS = {"Example-Main": "100000000001", "Example-Backend": "100000000002", "Example-Log-Archive": "100000000003"}
-MARKETPLACE = ("Vercel", 60000.0, "Example-Main", "global", "Subscription", "Units", "web")
 
 
 def rows_for(day: datetime.date, rng: random.Random, estimated: bool):
     trend = 1 + 0.02 * ((day.year * 12 + day.month) % 12)  # gentle growth through the year
     items = [(s, base * trend * rng.uniform(0.85, 1.15), *rest) for s, base, *rest in SERVICES]
-    if day.day == 1 and day.month == 10:  # one yearly Marketplace contract
-        items.append(MARKETPLACE)
     for service, cost, account, region, usage_type, unit, tag in items:
-        common = {"date": day, "provider": "Vercel (via AWS)" if service == "Vercel" else "AWS",
+        common = {"date": day, "provider": "AWS",
                   "service": service, "cost": round(cost, 4), "net_cost": round(cost, 4), "estimated": estimated}
         yield "by_account", common | {"account_id": ACCOUNT_IDS[account], "account_name": account}
         yield "by_region", common | {"region": region}

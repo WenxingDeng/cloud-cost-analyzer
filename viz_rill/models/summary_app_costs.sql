@@ -2,7 +2,7 @@
 -- Materialized: stored once as a DuckDB table (rebuilt when the data is refreshed, see `make rill-refresh`).
 -- Cost per day, app and service for the "Cost Summary" page (DuckDB mode only): the GCP rows of
 -- gcp_app_costs plus MongoDB Atlas, like the "Atlas" and "Atlas Pro" rows of billing-helper's monthly sheet,
--- plus AWS per service: AWS goes to "main app", and Vercel (billed through AWS) to "appstudio", its only user.
+-- plus AWS per service, all to "main app", and Vercel (App Studio's v0 usage) to "appstudio", its only user.
 --
 -- MongoDB: each Atlas project goes to the app whose name is in the project name, spaces removed
 -- ("Map of Pi - Production" -> mapofpi), with the same app list and order as the GCP name rules, then
@@ -59,11 +59,11 @@ JOIN mongodb_share s USING (month_start)
 
 UNION ALL
 
-SELECT
-  date,
-  CASE WHEN provider = 'Vercel (via AWS)' THEN 'appstudio' ELSE 'main app' END AS app,
-  service AS service_name,
-  provider,
-  SUM(net_cost) AS net_cost
+SELECT date, 'main app' AS app, service AS service_name, provider, SUM(net_cost) AS net_cost
 FROM {{ ref "aws_by_account" }}
 GROUP BY ALL
+
+UNION ALL
+
+SELECT date, 'appstudio' AS app, 'Vercel v0' AS service_name, provider, cost AS net_cost
+FROM {{ ref "vercel_costs" }}

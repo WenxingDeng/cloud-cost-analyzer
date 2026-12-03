@@ -10,9 +10,13 @@ AWS cost from the Cost Explorer API (GetCostAndUsage) into month files for the R
 Each table adds up to the same daily total. Cost Explorer already returns daily totals, so the files are
 small (a few MB a year) and kept as they are, with no roll-up.
 
+Products bought through AWS Marketplace that another loader already counts (Vercel, from App Studio's v0
+billing endpoint) are left out (`exclude_services`), so they are not counted twice.
+
 A month is downloaded again and its files replaced when it is the current month, when it has no file
-yet, or when its file still has days AWS marks as estimated (the previous month, until AWS finalises it).
-Months older than Cost Explorer's history (HISTORY_MONTHS) are never touched.
+yet, when its file still has days AWS marks as estimated (the previous month, until AWS finalises it), or
+when its file still has rows of a left-out service. Months older than Cost Explorer's history
+(HISTORY_MONTHS) are never touched.
 
 Credentials: [sources.aws] aws_access_key_id, aws_secret_access_key in .dlt/secrets.toml. The key only
 needs ce:GetCostAndUsage. Each request costs $0.01.
@@ -30,9 +34,9 @@ import pyarrow.parquet as pq
 # Cost Explorer keeps the current month and the 12 before it.
 HISTORY_MONTHS = 13
 
-# Marketplace products billed through AWS, shown as their own provider (like Atlas billed through GCP).
+# Marketplace products billed through AWS but loaded from their own source, so left out here.
 # A service matches when its name is the product name or starts with it ("Vercel Frontend Cloud").
-DEFAULT_MARKETPLACE_SERVICES = ["Vercel"]
+DEFAULT_EXCLUDE_SERVICES = ["Vercel"]
 
 COST_METRICS = ["UnblendedCost", "NetUnblendedCost"]
 
@@ -77,34 +81,37 @@ def month_file(root: pathlib.Path, table: str, month: datetime.date) -> pathlib.
     return root / table / f"{month:%Y-%m}.parquet"
 
 
-def months_to_download(root: pathlib.Path, tables, today: datetime.date):
-    """Months whose files must be (re)written: the current month, missing months and estimated months."""
+def is_excluded(service: str, products) -> bool:
+    """True when the service is one of the products, or a product name and more ("Vercel Frontend Cloud")."""
+    return any(service == p or service.startswith(p + " ") for p in products)
+
+
+def months_to_download(root: pathlib.Path, tables, today: datetime.date, exclude=()):
+    """Months whose files must be (re)written: the current month, missing months, estimated months and
+    months that still hold rows of a left-out service."""
     current = month_start(today)
     months = []
     for month in history(today):
         files = [month_file(root, t, month) for t in tables]
         if month == current or not all(f.exists() for f in files):
             months.append(month)
-        elif any(pc.any(pq.read_table(f, columns=["estimated"]).column("estimated")).as_py() for f in files):
-            months.append(month)
+            continue
+        for f in files:
+            data = pq.read_table(f, columns=["service", "estimated"])
+            services = set(data.column("service").to_pylist())
+            if pc.any(data.column("estimated")).as_py() or any(is_excluded(s, exclude) for s in services):
+                months.append(month)
+                break
     return months
 
 
 class CostExplorer:
     """GetCostAndUsage with paging. `client` is a boto3 Cost Explorer client."""
 
-    def __init__(self, client, marketplace_services=None):
+    def __init__(self, client, exclude_services=None):
         self.client = client
-        self.marketplace = set(DEFAULT_MARKETPLACE_SERVICES if marketplace_services is None else marketplace_services)
+        self.exclude = list(DEFAULT_EXCLUDE_SERVICES if exclude_services is None else exclude_services)
         self.requests = 0
-
-    def provider(self, service: str) -> str:
-        """"<product> (via AWS)" for a Marketplace product (its name, or its name and more, e.g. "Vercel
-        Frontend Cloud"), else "AWS"."""
-        for product in self.marketplace:
-            if service == product or service.startswith(product + " "):
-                return f"{product} (via AWS)"
-        return "AWS"
 
     def _query(self, start, end, group_by, metrics):
         """Yield (day, estimated, keys, metrics, attributes) for each group, over all pages."""
@@ -132,7 +139,7 @@ class CostExplorer:
     def _row(self, day, estimated, service, metrics):
         return {
             "date": day,
-            "provider": self.provider(service),
+            "provider": "AWS",
             "service": service,
             "cost": float(metrics["UnblendedCost"]["Amount"]),
             "net_cost": float(metrics["NetUnblendedCost"]["Amount"]),
@@ -146,6 +153,8 @@ class CostExplorer:
             for key in tag_keys:
                 group_by = [{"Type": "DIMENSION", "Key": "SERVICE"}, {"Type": "TAG", "Key": key}]
                 for day, estimated, keys, metrics, _ in self._query(start, end, group_by, COST_METRICS):
+                    if is_excluded(keys[0], self.exclude):
+                        continue
                     # Tag groups come back as "key$value"; "key$" is cost without that tag.
                     value = keys[1].split("$", 1)[1] if "$" in keys[1] else keys[1]
                     rows.append(self._row(day, estimated, keys[0], metrics) | {"tag_key": key, "tag_value": value or "(no tag)"})
@@ -154,6 +163,8 @@ class CostExplorer:
             metrics = COST_METRICS + (["UsageQuantity"] if name == "by_usage_type" else [])
             group_by = [{"Type": "DIMENSION", "Key": "SERVICE"}, {"Type": "DIMENSION", "Key": dimension}]
             for day, estimated, keys, values, attributes in self._query(start, end, group_by, metrics):
+                if is_excluded(keys[0], self.exclude):
+                    continue
                 row = self._row(day, estimated, keys[0], values)
                 if name == "by_account":
                     row |= {"account_id": keys[1], "account_name": attributes.get(keys[1], {}).get("description", keys[1])}
@@ -182,7 +193,7 @@ def write_month(root: pathlib.Path, tables: dict, month: datetime.date) -> None:
 def load(root: pathlib.Path, explorer: CostExplorer, today: datetime.date, tag_keys=()) -> list:
     """Download the months that need it and replace their files. Returns the months written."""
     tables = list(SCHEMAS)
-    months = months_to_download(root, tables, today)
+    months = months_to_download(root, tables, today, explorer.exclude)
     for month in months:
         # Up to yesterday: today's cost is still coming in. On the 1st the current month has no days yet.
         start, end = month, min(add_months(month, 1), today)
@@ -230,8 +241,7 @@ def main() -> None:
         region_name=dlt.config.get("sources.aws.region_name") or "us-east-1",
     )
     tag_keys = dlt.config.get("sources.aws.tag_keys") or []
-    marketplace = dlt.config.get("sources.aws.marketplace_services")
-    explorer = CostExplorer(client, marketplace)
+    explorer = CostExplorer(client, dlt.config.get("sources.aws.exclude_services"))
     months = load(root, explorer, today, tag_keys)
     print(f"Loaded {len(months)} AWS month(s) into {root} with {explorer.requests} Cost Explorer requests "
           f"(about ${explorer.requests * 0.01:.2f})")

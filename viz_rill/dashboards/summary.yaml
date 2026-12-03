@@ -18,8 +18,8 @@ rows:
               (e.g. "Main App - MS - Production" goes to main app); projects matching no app go to **other**.
             - **MongoDB Pro**: Atlas charges for the whole organisation rather than one project (e.g. a support plan),
               shared across the apps in proportion to their MongoDB cost. We have none so far, so this row is not shown.
-            - **AWS**: net cost per AWS service, all under **main app**. Vercel, billed through AWS, goes to
-              **appstudio**, its only user.
+            - **AWS**: net cost per AWS service, all under **main app**.
+            - **Vercel v0**: App Studio's v0 usage, under **appstudio**, Vercel's only user.
         width: 12
     height: 180px
   - items:

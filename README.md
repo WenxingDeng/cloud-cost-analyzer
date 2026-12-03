@@ -87,7 +87,7 @@ monthly totals and keeps the old files unless `DELETE_OLD=1`).
 ### Daily load
 
 On the server, `make install-cron` adds `scripts/daily_load.sh` to root's crontab (02:00 UTC; set
-`CRON_TIME` to change it). It runs GCP, Atlas and AWS (`make run-gcp`, `run-atlas`, `run-aws`) one after the
+`CRON_TIME` to change it). It runs GCP, Atlas, AWS and Vercel (`make run-gcp`, `run-atlas`, `run-aws`, `run-vercel`) one after the
 other, each on its own: a failing source is logged as `<source> FAILED` and the others still load. Rill is
 refreshed at the end either way, and the run exits with an error if any source failed. Rill is left running.
 Everything goes to `logs/daily_load.log`, trimmed to its last 5000 lines after each run.
@@ -194,16 +194,47 @@ loads daily cost, and net cost after credits, for all linked accounts into
   previous month, until AWS finalises it). Files are swapped in only after all of a month's requests succeed.
   Each request costs $0.01; Cost Explorer pages daily results, so the daily run makes about 7 (about 14 in a
   month's first days, more per tag key) and the first run about 90.
-- Products bought through AWS Marketplace (`marketplace_services`, default `Vercel`) are their own provider,
-  `Vercel (via AWS)`, like Atlas billed through GCP; a service matches when its name starts with the product
-  name (e.g. "Vercel Frontend Cloud").
+- Products bought through AWS Marketplace that have their own loader (`exclude_services`, default `Vercel`)
+  are left out, so they are not counted twice; a service matches when its name starts with the product name
+  (e.g. "Vercel Frontend Cloud"). A month whose file still has such rows is downloaded again without them.
 - Cost by tag needs the tag keys to be active as **cost allocation tags** (AWS Billing → Cost allocation tags);
   AWS reports a tag's cost only from its activation day (a backfill of up to about 12 months can be requested).
   List the keys in `[sources.aws] tag_keys`.
-- On the Cost Summary page AWS cost goes to "main app" and Vercel (billed through AWS) to "appstudio".
+- On the Cost Summary page AWS cost goes to "main app".
 - Per-resource cost (per EC2 instance or S3 bucket) is not available from Cost Explorer this way.
 - Without a key, `make run-aws` writes empty AWS files so the pages still build. `make aws-demo-data` (run by
   `make demo`) writes made-up AWS data.
+
+## Vercel cost
+
+Vercel's only user is App Studio, so Vercel cost is App Studio's v0 usage, read from App Studio's internal v0
+billing endpoint (`make run-vercel`, `pipelines/vercel_v0_billing_pipeline.py`). App Studio fetches the usage
+from the V0 API with its own key, which is never shared; we get a separate key for the endpoint only. Vercel
+bills this usage through AWS Marketplace in a few large amounts a year; the AWS loader leaves those out.
+
+- Setup: `[sources.v0_billing] base_url` (and `account`, default `appstudio-production`) in `.dlt/config.toml`,
+  and the endpoint key in `.dlt/secrets.toml`:
+
+  ```toml
+  [sources.v0_billing]
+  production_api_key = "..."
+  ```
+
+  Only production is used. V0 reports the whole account whichever App Studio key asks (staging and production
+  share it, and staging usage is about $0), and App Studio has turned the endpoint off on staging.
+- Data: `viz_rill/data/vercel_costs/YYYY-MM.parquet`, one row per UTC day (date, provider "Vercel", service
+  "v0", account, cost, estimated_cost, estimated, status), from 2025-06-27. No roll-up: about 365 rows a year.
+- A day closes at 06:00 UTC the next day, so the 02:00 UTC daily run gets the day before yesterday. App Studio
+  fetches a day from V0 only when asked: each run asks for the last 7 days that are missing (answered 202, then
+  ready after a few minutes; the run waits up to 30 minutes in all) or still provisional 3 days after closing
+  (App Studio fetches those once more, as final), then rewrites the files of the months those days fall in, and
+  of any month without a file. A day still missing is asked for again by the next run.
+- Jul-Oct 2026 is partly estimated by App Studio (the V0 API has no data for those days): `estimated_cost` is
+  that part, shown as **Vercel estimated** on the Cloud Cost page.
+- 2025-11-17 has no row: V0 and App Studio were down that day, so there was no usage.
+- On the Cost Summary page Vercel goes to "appstudio".
+- Without a key, `make run-vercel` writes an empty file so the pages still build. `make vercel-demo-data` (run
+  by `make demo`) writes made-up Vercel data.
 
 ## Clearing one source's data
 
@@ -216,8 +247,9 @@ CONFIRM=1 make clear-atlas   # deletes viz_rill/data/atlas_billing
 make run-atlas               # reloads it in full
 ```
 
-The same works with `make clear-gcp` (then `make run-gcp`), `make clear-aws` (then `make run-aws`) and
-`make clear-source SOURCE=<dataset folder>` for any other source. GCP, Atlas and AWS reload in
+The same works with `make clear-gcp` (then `make run-gcp`), `make clear-aws` (then `make run-aws`),
+`make clear-vercel` (then `make run-vercel`) and `make clear-source SOURCE=<dataset folder>` for any other
+source. GCP, Atlas, AWS and Vercel reload in
 full by themselves once their folder is gone; other pipelines keep an incremental cursor in dlt's
 local state, so also run `make dlt-clear` for them. If `make serve` is running, restart it after the
 reload. To add a new source, add a `clear-<source>` target next to `clear-gcp` in the `Makefile`.
@@ -407,7 +439,12 @@ pipeline_name = "cloud_cost_analytics"  # Change if needed
 [sources.aws]
 region_name = "us-east-1"  # Cost Explorer's API region
 tag_keys = []  # cost allocation tag keys to load cost by
-marketplace_services = ["Vercel"]  # Marketplace products shown as "<name> (via AWS)"
+exclude_services = ["Vercel"]  # Marketplace products loaded from their own source
+
+# Vercel (v0) cost from App Studio (the key goes in secrets.toml)
+[sources.v0_billing]
+base_url = "https://backend.appstudio-u7cm9zhmha0ruwv8.piappengine.com"
+account = "appstudio-production"
 
 # GCP BigQuery billing export configuration
 [sources.gcp_billing]

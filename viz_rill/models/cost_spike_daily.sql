@@ -25,9 +25,11 @@ WITH daily AS (
 ),
 
 as_of AS (
-  -- Marketplace products bought through AWS (e.g. Vercel) are billed on a few days a year, so they don't set the date.
-  SELECT MIN(latest_day) - 1 AS as_of_date
-  FROM (SELECT provider, MAX(date) AS latest_day FROM daily WHERE provider NOT LIKE '% (via AWS)' GROUP BY provider)
+  -- Vercel loads only closed days (complete on load), so its latest day counts as complete; the others' latest
+  -- day is still partial.
+  SELECT MIN(latest_day) AS as_of_date
+  FROM (SELECT provider, MAX(date) - CASE WHEN provider = 'Vercel' THEN 0 ELSE 1 END AS latest_day
+        FROM daily GROUP BY provider)
 ),
 
 top_series AS (

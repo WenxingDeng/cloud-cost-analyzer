@@ -1,8 +1,8 @@
-# GCP and MongoDB Atlas cost side by side (model: cloud_provider_costs)
+# GCP, MongoDB Atlas, AWS and Vercel cost side by side (model: cloud_provider_costs)
 version: 1
 type: metrics_view
 
-display_name: GCP, Atlas and AWS Cost
+display_name: GCP, Atlas, AWS and Vercel Cost
 model: cloud_provider_costs
 timeseries: date
 smallest_time_grain: "day"
@@ -39,7 +39,7 @@ measures:
   - name: total_cost
     display_name: "Cost"
     expression: "SUM(cost)"
-    description: "GCP and AWS net cost after credits plus Atlas billed cost"
+    description: "GCP and AWS net cost after credits, Atlas billed cost and Vercel (App Studio's v0 usage)"
     format_preset: currency_usd
     valid_percent_of_total: true
   - name: atlas_cost
@@ -55,8 +55,14 @@ measures:
     expression: "SUM(CASE WHEN provider = 'AWS' THEN cost ELSE 0 END)"
     format_preset: currency_usd
   - name: vercel_cost
-    display_name: "Vercel (via AWS)"
-    expression: "SUM(CASE WHEN provider = 'Vercel (via AWS)' THEN cost ELSE 0 END)"
+    display_name: "Vercel"
+    description: "App Studio's v0 usage, from App Studio's v0 billing endpoint"
+    expression: "SUM(CASE WHEN provider = 'Vercel' THEN cost ELSE 0 END)"
+    format_preset: currency_usd
+  - name: vercel_estimated_cost
+    display_name: "Vercel estimated"
+    description: "Part of the Vercel cost App Studio estimated (days the V0 API has no data for, Jul-Oct 2026)"
+    expression: "SUM(estimated_cost)"
     format_preset: currency_usd
   - name: atlas_share
     display_name: "Atlas share"

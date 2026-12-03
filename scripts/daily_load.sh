@@ -1,5 +1,5 @@
 #!/bin/sh
-# Daily load on the server: new GCP, MongoDB Atlas and AWS billing data, then a Rill refresh.
+# Daily load on the server: new GCP, MongoDB Atlas, AWS and Vercel billing data, then a Rill refresh.
 # Installed in root's crontab by `make install-cron`. Output goes to logs/daily_load.log (last 5000 lines
 # kept). A run is skipped while the previous one is still going.
 # Each source runs on its own, so one failing source does not stop the others or the Rill refresh; the
@@ -21,7 +21,7 @@ fi
 failed=""
 {
   echo "=== $(stamp) daily load"
-  for source in gcp atlas aws; do
+  for source in gcp atlas aws vercel; do
     echo "--- $(stamp) $source"
     if make --no-print-directory "run-$source" SKIP_RILL_REFRESH=1; then
       echo "--- $(stamp) $source ok"

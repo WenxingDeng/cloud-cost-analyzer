@@ -26,8 +26,14 @@ pipeline_name = "cloud_cost_analytics"  # Name used by all pipelines
 region_name = "us-east-1"  # Cost Explorer's API region, whatever region the AWS resources are in
 # Cost allocation tag keys to load cost by (Billing > Cost allocation tags; only active tags have cost).
 tag_keys = []
-# Marketplace products billed through AWS, shown as their own provider "<name> (via AWS)".
-marketplace_services = ["Vercel"]
+# Marketplace products billed through AWS but loaded from their own source, left out of AWS cost.
+exclude_services = ["Vercel"]
+
+# Vercel (v0) cost from App Studio's internal v0 billing endpoint (pipelines/vercel_v0_billing_pipeline.py,
+# `make run-vercel`). The endpoint key goes in .dlt/secrets.toml under [sources.v0_billing] production_api_key.
+[sources.v0_billing]
+base_url = "https://backend.appstudio-u7cm9zhmha0ruwv8.piappengine.com"
+account = "appstudio-production"
 
 # ============================================================
 # GCP BigQuery Billing Export Configuration

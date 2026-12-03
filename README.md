@@ -220,7 +220,8 @@ bills this usage through AWS Marketplace in a few large amounts a year; the AWS 
   production_api_key = "..."
   ```
 
-  App Studio's staging server reads the same V0 account, so only production is loaded.
+  Only production is used. V0 reports the whole account whichever App Studio key asks (staging and production
+  share it, and staging usage is about $0), and App Studio has turned the endpoint off on staging.
 - Data: `viz_rill/data/vercel_costs/YYYY-MM.parquet`, one row per UTC day (date, provider "Vercel", service
   "v0", account, cost, estimated_cost, estimated, status), from 2025-06-27. No roll-up: about 365 rows a year.
 - A day closes at 06:00 UTC the next day, so the 02:00 UTC daily run gets the day before yesterday. App Studio
@@ -230,6 +231,7 @@ bills this usage through AWS Marketplace in a few large amounts a year; the AWS 
   of any month without a file. A day still missing is asked for again by the next run.
 - Jul-Oct 2026 is partly estimated by App Studio (the V0 API has no data for those days): `estimated_cost` is
   that part, shown as **Vercel estimated** on the Cloud Cost page.
+- 2025-11-17 has no row: V0 and App Studio were down that day, so there was no usage.
 - On the Cost Summary page Vercel goes to "appstudio".
 - Without a key, `make run-vercel` writes an empty file so the pages still build. `make vercel-demo-data` (run
   by `make demo`) writes made-up Vercel data.

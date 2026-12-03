@@ -229,8 +229,8 @@ bills this usage through AWS Marketplace in a few large amounts a year; the AWS 
   ready after a few minutes; the run waits up to 30 minutes in all) or still provisional 3 days after closing
   (App Studio fetches those once more, as final), then rewrites the files of the months those days fall in, and
   of any month without a file. A day still missing is asked for again by the next run.
-- Jul-Oct 2026 is partly estimated by App Studio (the V0 API has no data for those days): `estimated_cost` is
-  that part, shown as **Vercel estimated** on the Cloud Cost page.
+- Jul-Oct 2026 is partly estimated by App Studio (the V0 API has no data for those days). The estimate is
+  part of `cost`, so the dashboards show one Vercel cost; `estimated_cost` (that part) is kept in the files only.
 - 2025-11-17 has no row: V0 and App Studio were down that day, so there was no usage.
 - On the Cost Summary page Vercel goes to "appstudio".
 - Without a key, `make run-vercel` writes an empty file so the pages still build. `make vercel-demo-data` (run

@@ -59,11 +59,6 @@ measures:
     description: "App Studio's v0 usage, from App Studio's v0 billing endpoint"
     expression: "SUM(CASE WHEN provider = 'Vercel' THEN cost ELSE 0 END)"
     format_preset: currency_usd
-  - name: vercel_estimated_cost
-    display_name: "Vercel estimated"
-    description: "Part of the Vercel cost App Studio estimated (days the V0 API has no data for, Jul-Oct 2026)"
-    expression: "SUM(estimated_cost)"
-    format_preset: currency_usd
   - name: atlas_share
     display_name: "Atlas share"
     expression: "SUM(CASE WHEN provider = 'MongoDB Atlas' THEN cost ELSE 0 END) / NULLIF(SUM(cost), 0)"

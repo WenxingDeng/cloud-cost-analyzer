@@ -276,8 +276,8 @@ Twilio cost comes from Twilio's Usage Records API (`make run-twilio`, `pipelines
   `bundle-sms-bucket` are left out because they repeat cost already in the set.
 - Cost by destination country is not available: Usage Records has no country. It would need a key that can
   read Messages (country from the `to` number, about 400 days kept) or Verify Attempts.
-- On the Cost Summary page Twilio goes to "main app", one row per service. The **Twilio Cost** page has the
-  cost by service; Twilio is also a provider on the Cloud Cost and Cost Spikes pages.
+- On the Cost Summary page Twilio is one row, under "main app". The **Twilio Cost** page has the cost by
+  service; Twilio is also a provider on the Cloud Cost and Cost Spikes pages.
 - Without a key, `make run-twilio` writes an empty file so the pages still build. `make twilio-demo-data` (run
   by `make demo`) writes made-up Twilio data. Tests: `uv run python -m unittest tests/test_twilio_usage.py`.
 

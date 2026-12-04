@@ -1,0 +1,46 @@
+# Twilio cost per day and service, from the Usage Records API (model: twilio_costs)
+version: 1
+type: metrics_view
+
+display_name: Twilio Cost
+model: twilio_costs
+timeseries: date
+smallest_time_grain: "day"
+
+dimensions:
+  - name: service
+    display_name: Service
+    column: service
+  - name: category
+    display_name: Usage category
+    column: category
+  - name: usage_unit
+    display_name: Unit
+    column: usage_unit
+
+measures:
+  - name: total_cost
+    display_name: "Twilio cost"
+    description: "Usage cost in USD (Usage Records totalprice)"
+    expression: "SUM(cost)"
+    format_preset: currency_usd
+    valid_percent_of_total: true
+  - name: sms_outbound_cost
+    display_name: "SMS outbound"
+    description: "Outgoing SMS, including Verify codes sent by SMS"
+    expression: "SUM(CASE WHEN service = 'SMS outbound' THEN cost ELSE 0 END)"
+    format_preset: currency_usd
+  - name: sms_inbound_cost
+    display_name: "SMS inbound"
+    expression: "SUM(CASE WHEN service = 'SMS inbound' THEN cost ELSE 0 END)"
+    format_preset: currency_usd
+  - name: verify_cost
+    display_name: "Verify fee"
+    description: "Twilio Verify's fee per successful verification (the SMS it sends is in SMS outbound)"
+    expression: "SUM(CASE WHEN service = 'Verify fee' THEN cost ELSE 0 END)"
+    format_preset: currency_usd
+  - name: total_usage
+    display_name: "Usage"
+    description: "In the category's unit (segments, verifications, numbers, minutes...)"
+    expression: "SUM(usage)"
+    format_preset: humanize

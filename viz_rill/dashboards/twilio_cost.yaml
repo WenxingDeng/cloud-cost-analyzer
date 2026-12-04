@@ -1,0 +1,79 @@
+# Twilio cost from the Usage Records API (model: twilio_costs, metrics: twilio_cost_metrics).
+# Time charts follow the time grain picked in the time filter (day, week, month, year).
+type: canvas
+display_name: "Twilio Cost"
+
+defaults:
+  time_range: P3M
+  comparison_mode: time
+
+rows:
+  - items:
+      - markdown:
+          content: |
+            Twilio usage cost in USD per UTC day, from Twilio's Usage Records. Each service is one Twilio usage
+            category; **Other** is the rest of the daily total (Amazon Polly, test sends and so on), so the services
+            add up to the total. **SMS outbound** includes the Verify codes sent by SMS; **Verify fee** is Verify's fee
+            per verification on top. Today is partial until the next daily load. Cost by destination country is not
+            shown: Usage Records has no country, and the key we use can read only usage.
+        width: 12
+    height: 120px
+  - items:
+      - kpi_grid:
+          metrics_view: twilio_cost_metrics
+          measures: [total_cost, sms_outbound_cost, sms_inbound_cost, verify_cost]
+          comparison: [delta, percent_change]
+        width: 12
+    height: 160px
+  - items:
+      - stacked_bar:
+          metrics_view: twilio_cost_metrics
+          title: "Twilio cost over time by service"
+          x:
+            field: date
+            type: temporal
+          y:
+            field: total_cost
+            type: quantitative
+            zeroBasedOrigin: true
+          color:
+            legendOrientation: right
+            field: service
+            type: nominal
+        width: 8
+      - donut_chart:
+          metrics_view: twilio_cost_metrics
+          title: "Cost by service"
+          measure:
+            field: total_cost
+            type: quantitative
+            showTotal: true
+          color:
+            field: service
+            type: nominal
+        width: 4
+    height: 360px
+  - items:
+      - pivot:
+          metrics_view: twilio_cost_metrics
+          title: "Monthly cost by service"
+          row_dimensions: [service]
+          col_dimensions: [date_rill_TIME_GRAIN_MONTH]
+          measures: [total_cost]
+        width: 12
+    height: 400px
+  - items:
+      - table:
+          metrics_view: twilio_cost_metrics
+          title: "Usage and cost by usage category"
+          description: "Usage is added up over the days, in the category's unit (phone numbers: number-days)."
+          columns: [service, category, usage_unit, total_usage, total_cost]
+          hide_totals_row: true
+        width: 12
+    height: 400px
+
+time_ranges: [P7D, P30D, P3M, P6M, P12M, P24M, rill-MTD, rill-PM, rill-YTD]
+filters:
+  enable: true
+
+theme: theme

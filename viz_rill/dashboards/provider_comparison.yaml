@@ -1,7 +1,7 @@
-# GCP, MongoDB Atlas, AWS and Vercel cost side by side (model: cloud_provider_costs).
+# GCP, MongoDB Atlas, AWS, Vercel and Twilio cost side by side (model: cloud_provider_costs).
 # Time charts follow the time grain picked in the time filter (day, week, month, year).
 type: canvas
-display_name: "Cloud Cost: GCP, MongoDB Atlas, AWS and Vercel"
+display_name: "Cloud Cost: GCP, MongoDB Atlas, AWS, Vercel and Twilio"
 
 defaults:
   time_range: P30D
@@ -15,14 +15,15 @@ rows:
             Atlas is the billed line item cost. Atlas is billed through the GCP Marketplace and counted once, as Atlas.
             **Vercel** is App Studio's v0 usage per day, from App Studio; Vercel bills it through AWS Marketplace in
             a few large amounts a year, which are left out of AWS. Part of Jul-Oct 2026 is App Studio's estimate,
-            included in the Vercel cost. **Project / cluster / account** is the GCP project, the Atlas project and
-            cluster, the AWS account or the Vercel account.
+            included in the Vercel cost. **Twilio** is the usage cost from Twilio's Usage Records (SMS, Verify, phone
+            numbers and so on). **Project / cluster / account** is the GCP project, the Atlas project and cluster, the
+            AWS account, the Vercel account or the Twilio account.
         width: 12
-    height: 100px
+    height: 120px
   - items:
       - kpi_grid:
           metrics_view: cloud_provider_cost_metrics
-          measures: [total_cost, gcp_cost, atlas_cost, aws_cost, vercel_cost]
+          measures: [total_cost, gcp_cost, atlas_cost, aws_cost, vercel_cost, twilio_cost]
           comparison: [delta, percent_change]
         width: 12
     height: 160px
@@ -91,7 +92,7 @@ rows:
       # A table, not a leaderboard: a leaderboard with two fields draws two separate lists.
       - table:
           metrics_view: cloud_provider_cost_metrics
-          title: "Top GCP projects, Atlas clusters and AWS accounts"
+          title: "Top GCP projects, Atlas clusters and accounts"
           columns: [provider, component, total_cost]
         width: 6
       - stacked_bar:

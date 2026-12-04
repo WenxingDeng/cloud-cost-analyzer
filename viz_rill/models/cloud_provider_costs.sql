@@ -1,11 +1,12 @@
 -- @materialize: true
 -- Materialized: stored once as a DuckDB table (rebuilt when the data is refreshed, see `make rill-refresh`)
 -- instead of re-reading the GCP parquet on every dashboard query.
--- GCP, MongoDB Atlas, AWS and Vercel cost per day side by side (DuckDB mode only).
+-- GCP, MongoDB Atlas, AWS, Vercel and Twilio cost per day side by side (DuckDB mode only).
 -- GCP and AWS are net cost after credits (as on their own pages); Atlas is the billed line item cost; Vercel
--- is App Studio's v0 usage. Vercel is billed through AWS Marketplace, but the AWS loader leaves it out.
--- service: GCP service / Atlas category / AWS service / Vercel product (v0).
--- component: GCP project / Atlas project and cluster / AWS linked account / Vercel account.
+-- is App Studio's v0 usage; Twilio is its usage cost. Vercel is billed through AWS Marketplace, but the AWS
+-- loader leaves it out.
+-- service: GCP service / Atlas category / AWS service / Vercel product (v0) / Twilio service.
+-- component: GCP project / Atlas project and cluster / AWS linked account / Vercel account / Twilio (one account).
 -- Stored as daily totals per provider, service and component: same totals, far fewer rows than the hourly
 -- GCP billing rows.
 SELECT
@@ -49,3 +50,14 @@ SELECT
   account AS component,
   cost
 FROM {{ ref "vercel_costs" }}
+UNION ALL
+SELECT
+  date,
+  STRFTIME(date, '%Y-%m') AS month,
+  CAST(YEAR(date) AS VARCHAR) AS year,
+  provider,
+  service,
+  'Twilio account' AS component,
+  SUM(cost) AS cost
+FROM {{ ref "twilio_costs" }}
+GROUP BY ALL

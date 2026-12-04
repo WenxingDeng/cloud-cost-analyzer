@@ -99,6 +99,9 @@ clear-aws:
 clear-vercel:
 	@sh scripts/clear_source.sh vercel_costs run-vercel
 
+clear-twilio:
+	@sh scripts/clear_source.sh twilio_costs run-twilio
+
 clear-all: clear clear-clickhouse
 
 ## Connector switching helpers
@@ -153,6 +156,15 @@ run-vercel: check-secrets
 	uv run python pipelines/vercel_v0_billing_pipeline.py
 	@[ "$(SKIP_RILL_REFRESH)" = "1" ] || $(MAKE) --no-print-directory rill-refresh
 
+# Twilio cost from the Usage Records API: the months of the last 7 days, plus any month since Dec 2024 that
+# has no file yet (the first run loads them all).
+run-twilio: check-secrets
+	uv run python pipelines/twilio_usage_pipeline.py
+	@[ "$(SKIP_RILL_REFRESH)" = "1" ] || $(MAKE) --no-print-directory rill-refresh
+# Made-up Twilio data in viz_rill/data/twilio_costs (gitignored), no Twilio key needed. `make demo` runs this.
+twilio-demo-data:
+	uv run python scripts/twilio_demo_data.py
+
 run-gcp: check-secrets
 	uv run python pipelines/google_bq_incremental_pipeline.py
 	echo "####################################################################"
@@ -190,6 +202,7 @@ run-etl: check-secrets
 	@$(MAKE) --no-print-directory run-atlas SKIP_RILL_REFRESH=1
 	@$(MAKE) --no-print-directory run-aws SKIP_RILL_REFRESH=1
 	@$(MAKE) --no-print-directory run-vercel SKIP_RILL_REFRESH=1
+	@$(MAKE) --no-print-directory run-twilio SKIP_RILL_REFRESH=1
 	@$(MAKE) --no-print-directory rill-refresh
 
 # Rebuild Rill's models from newly loaded files. Rill does not notice new parquet files by itself, the
@@ -268,6 +281,7 @@ demo: install-rill setup-connector-duckdb
 	@uv run python scripts/generate_atlas_forecast_page.py
 	@uv run python scripts/aws_demo_data.py
 	@uv run python scripts/vercel_demo_data.py
+	@uv run python scripts/twilio_demo_data.py
 	@echo "✅ Connector set to DuckDB (local parquet files)"
 	@echo ""
 	@echo "Starting Rill dashboards with demo data..."
@@ -280,7 +294,7 @@ demo: install-rill setup-connector-duckdb
 #what this does:
 # 1. load data incrementally
 # 2. starts Rill BI and opens in browser
-# The pages are written by hand (gcp_overview, gcp_overview_service_app, provider_comparison, aws_cost, summary).
+# The pages are written by hand (gcp_overview, gcp_overview_service_app, provider_comparison, aws_cost, twilio_cost, summary).
 run-all: install run-etl serve-duckdb
 
 

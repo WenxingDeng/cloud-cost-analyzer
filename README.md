@@ -87,7 +87,7 @@ monthly totals and keeps the old files unless `DELETE_OLD=1`).
 ### Daily load
 
 On the server, `make install-cron` adds `scripts/daily_load.sh` to root's crontab (02:00 UTC; set
-`CRON_TIME` to change it). It runs GCP, Atlas, AWS and Vercel (`make run-gcp`, `run-atlas`, `run-aws`, `run-vercel`) one after the
+`CRON_TIME` to change it). It runs GCP, Atlas, AWS, Vercel and Twilio (`make run-gcp`, `run-atlas`, `run-aws`, `run-vercel`, `run-twilio`) one after the
 other, each on its own: a failing source is logged as `<source> FAILED` and the others still load. Rill is
 refreshed at the end either way, and the run exits with an error if any source failed. Rill is left running.
 Everything goes to `logs/daily_load.log`, trimmed to its last 5000 lines after each run.
@@ -236,6 +236,51 @@ bills this usage through AWS Marketplace in a few large amounts a year; the AWS 
 - Without a key, `make run-vercel` writes an empty file so the pages still build. `make vercel-demo-data` (run
   by `make demo`) writes made-up Vercel data.
 
+## Twilio cost
+
+Twilio cost comes from Twilio's Usage Records API (`make run-twilio`, `pipelines/twilio_usage_pipeline.py`), in USD.
+
+- Setup: the account and an API key that can read usage records in `.dlt/secrets.toml` (a Restricted key with
+  usage read is enough; ours cannot read messages or send anything):
+
+  ```toml
+  [sources.twilio]
+  account_sid = "AC..."
+  api_key_sid = "SK..."
+  api_key_secret = "..."
+  ```
+- Data: `viz_rill/data/twilio_costs/YYYY-MM.parquet`, one row per UTC day and usage category (date, category,
+  service, cost, usage, usage_unit), from Dec 2024. No roll-up: about 4,000 rows a year. Each run downloads
+  again the months of the last 7 days (Twilio still adds usage to recent days) and any month without a file.
+  Today is loaded too and is partial until the next run.
+- Usage categories overlap: `totalprice` is everything, `sms` is `sms-outbound` + `sms-inbound`,
+  `sms-outbound` holds `sms-outbound-longcode`/`-shortcode`/`-tollfree`, `account-security` is
+  `authy-sms-outbound` + `verify-voice-sms`, and `authy-sms-outbound` is the same sends as part of
+  `sms-outbound`. So the loader keeps `totalprice` and this set, which does not overlap:
+
+  | Service | Categories |
+  |---|---|
+  | SMS outbound | `sms-outbound` (includes Verify codes sent by SMS) |
+  | SMS inbound | `sms-inbound` |
+  | SMS carrier fees | `sms-messages-carrierfees` |
+  | MMS | `mms`, `mms-messages-carrierfees` |
+  | Verify fee | `verify-voice-sms` (Verify's fee per verification) |
+  | Phone numbers | `phonenumbers` |
+  | Calls | `calls` |
+  | A2P 10DLC registration | `a2p-registration-fees` |
+  | Failed message fee | `failed-message-processing-fee` |
+  | Other | `totalprice` minus the above (worked out in the `twilio_costs` model) |
+
+  Other was $0 a month until Mar 2025 and $3–11 a month since (mostly Amazon Polly and test sends), so the
+  services add up to the total. Categories like `channels`, `sms`, `account-security`, `authy-*` and
+  `bundle-sms-bucket` are left out because they repeat cost already in the set.
+- Cost by destination country is not available: Usage Records has no country. It would need a key that can
+  read Messages (country from the `to` number, about 400 days kept) or Verify Attempts.
+- On the Cost Summary page Twilio is one row, under "main app". The **Twilio Cost** page has the cost by
+  service; Twilio is also a provider on the Cloud Cost and Cost Spikes pages.
+- Without a key, `make run-twilio` writes an empty file so the pages still build. `make twilio-demo-data` (run
+  by `make demo`) writes made-up Twilio data. Tests: `uv run python -m unittest tests/test_twilio_usage.py`.
+
 ## Clearing one source's data
 
 `make clear` deletes all local data and all pipeline state at once. To reload a single source, clear
@@ -248,8 +293,8 @@ make run-atlas               # reloads it in full
 ```
 
 The same works with `make clear-gcp` (then `make run-gcp`), `make clear-aws` (then `make run-aws`),
-`make clear-vercel` (then `make run-vercel`) and `make clear-source SOURCE=<dataset folder>` for any other
-source. GCP, Atlas, AWS and Vercel reload in
+`make clear-vercel` (then `make run-vercel`), `make clear-twilio` (then `make run-twilio`) and
+`make clear-source SOURCE=<dataset folder>` for any other source. GCP, Atlas, AWS, Vercel and Twilio reload in
 full by themselves once their folder is gone; other pipelines keep an incremental cursor in dlt's
 local state, so also run `make dlt-clear` for them. If `make serve` is running, restart it after the
 reload. To add a new source, add a `clear-<source>` target next to `clear-gcp` in the `Makefile`.
